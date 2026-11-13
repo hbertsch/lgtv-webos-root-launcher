@@ -98,8 +98,9 @@ function arm(t, harness) {
   assert.ok(harness.logged("takeover armed"));
 }
 
-test("1. power Active: after 2000 ms the launcher in front arms the takeover without a launch", (t) => {
+test("1. power Active after Active Standby: after 2000 ms the launcher in front arms the takeover without a launch", (t) => {
   const harness = createHarness(t);
+  harness.takeover.powerChanged({ returnValue: true, state: "Active Standby" });
   harness.takeover.powerChanged(powerActive());
   advance(t, 1900);
   assert.equal(harness.calls.length, 0);
@@ -128,6 +129,7 @@ test("2. refused launch fails the takeover and hands everything back; later even
 
 test("3. another app stays in front: four launches 1500 ms apart, then the takeover fails", (t) => {
   const harness = createHarness(t, { responders: { [FOREGROUND_URI]: otherAppInFront } });
+  harness.takeover.powerChanged({ returnValue: true, state: "Active Standby" });
   harness.takeover.powerChanged(powerActive());
   advance(t, 20000);
   const launchTimes = harness.callsTo(LAUNCH_URI).map((entry) => entry.at);
@@ -255,6 +257,7 @@ test("10. power off while armed saves the last input and closes Live TV; other s
 
 test("11. userLaunch voids the pending launch sequence and passes the reply on", (t) => {
   const harness = createHarness(t, { responders: { [FOREGROUND_URI]: otherAppInFront } });
+  harness.takeover.powerChanged({ returnValue: true, state: "Active Standby" });
   harness.takeover.powerChanged(powerActive());
   advance(t, 1000);
   const replies = [];
@@ -441,4 +444,12 @@ test("17. HOME: an input that takes the front back after the launcher showed doe
   assert.deepEqual(harness.launchedIds(), [APP_ID]);
   assert.equal(harness.logged("takeover FAILED"), false);
   assert.deepEqual(harness.lastInputCalls, []);
+});
+
+test("18. first power answer Active (cold boot): the launcher is opened at once, without the 2000 ms wait", (t) => {
+  // bootd opened the last input about 30 s before the service started, so there is nothing to wait for.
+  const harness = createHarness(t, { responders: { [FOREGROUND_URI]: otherAppInFront } });
+  harness.takeover.powerChanged(powerActive());
+  advance(t, 100);
+  assert.deepEqual(harness.launchedIds(), [APP_ID]);
 });

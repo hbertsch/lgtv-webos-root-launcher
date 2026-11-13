@@ -198,9 +198,9 @@ The service does the work that a web app is not allowed to do. It starts at boot
 
 ### Autostart
 
-Homebrew Channel runs `/var/lib/webosbrew/init.d/50-launcher` on every cold boot, about 41 s after power-on. The hook is a symlink to the installed `service/autostart.sh` and starts the service in the background with `--boot --watch`.
+Homebrew Channel runs `/var/lib/webosbrew/init.d/50-launcher` on every cold boot, about 41 s after power-on. The hook is a symlink to the installed `service/autostart.sh`. It first opens the launcher, because starting Node for the service takes about 3 s more, and then starts the service in the background with `--boot --watch`.
 
-The service then watches the TV power state. When the state becomes `Active`, it waits 2 s and opens the launcher. It tries up to 4 times, 1.5 s apart, until the launcher is in front. The end of the screen saver does not count as power-on, so it starts no launch.
+The service then watches the TV power state. When the state becomes `Active`, it waits 2 s and opens the launcher. If the TV is already `Active` when the service starts (a cold boot), it does not wait. It tries up to 4 times, 1.5 s apart, until the launcher is in front. The end of the screen saver does not count as power-on, so it starts no launch.
 
 ### Power-on and last input
 
@@ -215,7 +215,7 @@ At power-off the service also closes Live TV. Otherwise Live TV keeps its audio 
 
 ### Mains start
 
-After a mains start bootd opens `com.webos.app.inputcommon` under the launcher's name instead of the web app, and the screen is black. The service detects this input stand-in by `windowGroup` `true` in `getForegroundAppInfo {"extraInfo":true}` and launches the real launcher. The screen stays black until about 52 s after power-on.
+After a mains start bootd opens `com.webos.app.inputcommon` under the launcher's name instead of the web app, and the screen is black. The service detects this input stand-in by `windowGroup` `true` in `getForegroundAppInfo {"extraInfo":true}` and launches the real launcher, unless the hook has replaced the stand-in already. The screen stays black until about 46 s after power-on.
 
 ### Settle guard
 

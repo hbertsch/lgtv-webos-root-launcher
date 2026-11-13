@@ -8,7 +8,7 @@ Terms of the launcher service on the LG TV. Code lives in `service/`; background
 
 **Launch sequence**: Up to 4 launches of the launcher 1.5 s apart, each followed by a foreground check, started by a power-on or a wake. A newer sequence, or a launch the user chose, ends an older one.
 
-**Input stand-in**: After a mains start bootd opens `com.webos.app.inputcommon` under the launcher's name. The foreground appId is the launcher, but `windowGroup` is `true`, the web app does not run and the screen is black. The service launches the real launcher once per run to replace it.
+**Input stand-in**: After a mains start bootd opens `com.webos.app.inputcommon` under the launcher's name. The foreground appId is the launcher, but `windowGroup` is `true`, the web app does not run and the screen is black. The hook `50-launcher` launches the real launcher before the service starts; if the stand-in is still in front, the service launches it once per run.
 
 **Settle guard**: For 45 s after a confirmed power-on or wake launch, the service reopens the launcher if LG Home takes the front. If the tuner is connected to the MAIN video sink, it opens Live TV for 2 s and then the launcher again to release the sink.
 

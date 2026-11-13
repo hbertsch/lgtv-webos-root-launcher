@@ -325,7 +325,10 @@ function createTakeover(options) {
       log("Active after Screen Saver: no launch");
       return;
     }
-    launchLauncher("power Active", AFTER_ACTIVE_DELAY_MS, true);
+    // At the first answer the TV was Active before the service started (a cold boot): bootd
+    // opened the last input long ago, so there is nothing to wait for.
+    var delayMs = previousState === null ? 0 : AFTER_ACTIVE_DELAY_MS;
+    launchLauncher("power Active", delayMs, true);
   }
 
   // Live TV only pauses behind other apps: its audio decoder keeps running muted, and the mute

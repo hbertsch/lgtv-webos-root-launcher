@@ -17,6 +17,10 @@ if [ -f "$PID_FILE" ]; then
     kill "$(cat "$PID_FILE")" 2>/dev/null
 fi
 
+# Open the launcher now: the node start below takes about 3 s, and until then the screen shows
+# bootd's black input stand-in. The service checks the result and takes over only after that.
+luna-send -n 1 luna://com.webos.applicationManager/launch '{"id":"lgtv.blueprint.launcher"}' >/dev/null 2>&1 &
+
 # The service switches the system's own HOME handling off while it runs. Switch it back on
 # first, so a service that does not start leaves HOME working (it sets the value again itself).
 luna-send -n 1 luna://com.webos.service.config/setConfigs '{"configs":{"com.webos.surfacemanager.disableHome":false}}' >/dev/null 2>&1
