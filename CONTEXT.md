@@ -12,7 +12,7 @@ Terms of the launcher service on the LG TV. Code lives in `service/`; background
 
 **Settle guard**: For 45 s after a confirmed power-on or wake launch, the service reopens the launcher if LG Home takes the front. If the tuner is connected to the MAIN video sink, it opens Live TV for 2 s and then the launcher again to release the sink.
 
-**Input restart**: An HDMI input app that is in front 3 s after a tile launch but has no client at the video output (black screen, no "No signal") is closed and launched again, once. Code: `service/takeover.js`.
+**Input restart**: An HDMI input app that stays in front for 3 s after it came there (tile, INPUT key or an HDMI device) but has no client at the video output (black screen, "No signal" after about 4 s) is closed and launched again, once. This hits the first switch to each input after a boot. Code: `service/takeover.js`.
 
 **Last-input override**: The file `/var/lib/eim/lastinput` names the app and input bootd opens at power-on. The service writes the launcher and an unused input such as `HDMI_1` there and keeps the original in `/var/lib/webosbrew/lastinput.orig`; a failed takeover puts the original back. Code: `service/last-input.js`.
 

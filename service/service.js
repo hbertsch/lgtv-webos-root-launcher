@@ -37,6 +37,7 @@ var LAST_INPUT_FILE = "/var/lib/eim/lastinput";
 var LAUNCHER_APP_FILE = "/media/developer/apps/usr/palm/applications/lgtv.blueprint.launcher/appinfo.json";
 var SHUTDOWN_MAX_MS = 2000;
 var POWER_STATE_URI = "luna://com.webos.service.tvpower/power/getPowerState";
+var FOREGROUND_URI = "luna://com.webos.applicationManager/getForegroundAppInfo";
 var SUBSCRIBE_RETRY_MS = 2000;
 var SUBSCRIBE_MAX_ATTEMPTS = 60;
 var INPUT_DIRECTORY = "/dev/input";
@@ -177,6 +178,24 @@ function subscribePowerState(attempt) {
 if (BOOT_MODE) {
   subscribePowerState(1);
 }
+
+// Every app that comes to the front, also inputs opened with the INPUT key, goes to the takeover.
+function subscribeForeground() {
+  var subscription = service.subscribe(FOREGROUND_URI, { subscribe: true });
+  subscription.on("response", function (reply) {
+    if (reply.payload && reply.payload.returnValue === true) {
+      takeover.foregroundChanged(reply.payload.appId);
+    } else {
+      log("foreground subscription reply: " + JSON.stringify(reply.payload));
+    }
+  });
+  subscription.on("cancel", function () {
+    log("foreground subscription cancelled");
+    setTimeout(subscribeForeground, SUBSCRIBE_RETRY_MS);
+  });
+}
+
+subscribeForeground();
 
 function closeDevice(name, reason) {
   try {

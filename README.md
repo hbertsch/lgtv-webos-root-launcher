@@ -243,13 +243,13 @@ To test this path, start the service with `--inject-launch-id=<app id>` or call 
 
 Tiles and toolbar buttons call `luna://lgtv.blueprint.launcher.service/launch {id, params}`. Through the service they can also open privileged targets such as Live TV and the HDMI inputs. If the service returns an error or does not answer within 3 s, the app launches the target directly through `applicationManager/launch`. It then shows the reason as red text on the right, below the top bar.
 
-Now and then an HDMI input comes to the front without a picture: the screen stays black, not even "No Signal" shows. Three seconds after an HDMI tile, the service checks whether the input is still in front and has joined the video output. If not, it closes the input and opens it again, once.
+The first time an HDMI input comes to the front after a boot, it gets no picture: the screen stays black and shows "No Signal" after about 4 s. The service follows every app that comes to the front, also inputs opened with the INPUT key. When an HDMI input has stayed in front for 3 s without joining the video output, the service closes the input and opens it again, once. The picture then comes after about 4 s.
 
 ### Service code
 
 | File | Content |
 |---|---|
-| `service/service.js` | wiring: Luna methods `launch`, `injectLaunchId` and `status`, power subscription, input devices, timers |
+| `service/service.js` | wiring: Luna methods `launch`, `injectLaunchId` and `status`, power and foreground subscriptions, input devices, timers |
 | `service/takeover.js` | takeover rules: launch sequence, settle guard, HOME, wake, fail-safe, restart of a black HDMI input |
 | `service/last-input.js` | last-input override and its restore |
 | `service/input.js` | parser for the 16-byte `input_event` records |

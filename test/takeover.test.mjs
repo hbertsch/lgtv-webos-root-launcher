@@ -373,49 +373,114 @@ test("15. shutDown gives disableHome back only after it was set", (t) => {
   assert.equal(noDevices.calls.length, callsBefore);
 });
 
-test("16. HDMI input with no video client 3000 ms after the launch is closed and launched once more", (t) => {
+test("16. HDMI input in front with no video client for 3000 ms is closed and launched once more, from any launcher of the input", (t) => {
   const HDMI_APP_ID = "com.webos.app.hdmi3";
   const hdmiInFront = () => ({ returnValue: true, appId: HDMI_APP_ID });
   const staleClientOnly = () => ({ returnValue: true, clients: [{ appId: "com.webos.app.hdmi2", sinkName: "MAIN", sourceName: "HDMI", activation: false }] });
   const hdmiClient = () => ({ returnValue: true, clients: [{ appId: HDMI_APP_ID, sinkName: "MAIN", sourceName: "HDMI", activation: true }] });
 
+  // The INPUT key or an HDMI device brings the input to the front: the service only sees the foreground change.
   const stuck = createHarness(t, { responders: { [FOREGROUND_URI]: hdmiInFront, [VIDEO_STATUS_URI]: staleClientOnly } });
-  stuck.takeover.userLaunch(HDMI_APP_ID, { source: "tile" }, () => {});
+  stuck.takeover.foregroundChanged(HDMI_APP_ID);
   advance(t, 2900);
   assert.equal(stuck.callsTo(CLOSE_URI).length, 0);
   advance(t, 100);
   assert.deepEqual(stuck.callsTo(CLOSE_URI).map((entry) => entry.payload), [{ id: HDMI_APP_ID }]);
-  assert.deepEqual(stuck.callsTo(LAUNCH_URI).map((entry) => entry.payload), [
-    { id: HDMI_APP_ID, params: { source: "tile" } },
-    { id: HDMI_APP_ID, params: { source: "tile" } },
-  ]);
+  assert.deepEqual(stuck.callsTo(LAUNCH_URI).map((entry) => entry.payload), [{ id: HDMI_APP_ID }]);
   assert.ok(stuck.logged("no video client"));
+  // The restart itself empties the foreground for a moment and brings the same input back: no second restart.
+  stuck.takeover.foregroundChanged("");
+  stuck.takeover.foregroundChanged(HDMI_APP_ID);
   advance(t, 10000);
   assert.equal(stuck.callsTo(CLOSE_URI).length, 1);
 
   const healthy = createHarness(t, { responders: { [FOREGROUND_URI]: hdmiInFront, [VIDEO_STATUS_URI]: hdmiClient } });
-  healthy.takeover.userLaunch(HDMI_APP_ID, {}, () => {});
+  healthy.takeover.foregroundChanged(HDMI_APP_ID);
   advance(t, 10000);
   assert.equal(healthy.callsTo(VIDEO_STATUS_URI).length, 1);
   assert.equal(healthy.callsTo(CLOSE_URI).length, 0);
 
   const userLeft = createHarness(t, { responders: { [VIDEO_STATUS_URI]: staleClientOnly } });
-  userLeft.takeover.userLaunch(HDMI_APP_ID, {}, () => {});
+  userLeft.takeover.foregroundChanged(HDMI_APP_ID);
+  advance(t, 1000);
+  userLeft.takeover.foregroundChanged(APP_ID);
   advance(t, 10000);
+  assert.equal(userLeft.callsTo(FOREGROUND_URI).length, 0);
   assert.equal(userLeft.callsTo(CLOSE_URI).length, 0);
 
   const otherApp = createHarness(t, { responders: { [FOREGROUND_URI]: otherAppInFront, [VIDEO_STATUS_URI]: staleClientOnly } });
-  otherApp.takeover.userLaunch("netflix", {}, () => {});
+  otherApp.takeover.foregroundChanged("netflix");
   advance(t, 10000);
   assert.equal(otherApp.callsTo(FOREGROUND_URI).length, 0);
   assert.equal(otherApp.callsTo(VIDEO_STATUS_URI).length, 0);
 
-  const newerLaunch = createHarness(t, { responders: { [FOREGROUND_URI]: hdmiInFront, [VIDEO_STATUS_URI]: staleClientOnly } });
-  newerLaunch.takeover.userLaunch(HDMI_APP_ID, {}, () => {});
+  // A tile launch of the input that is in front already brings no foreground change and no second check.
+  const sameInputAgain = createHarness(t, { responders: { [FOREGROUND_URI]: hdmiInFront, [VIDEO_STATUS_URI]: staleClientOnly } });
+  sameInputAgain.takeover.foregroundChanged(HDMI_APP_ID);
   advance(t, 1000);
-  newerLaunch.takeover.userLaunch(HDMI_APP_ID, {}, () => {});
+  sameInputAgain.takeover.userLaunch(HDMI_APP_ID, {}, () => {});
   advance(t, 10000);
-  assert.equal(newerLaunch.callsTo(CLOSE_URI).length, 1);
+  assert.equal(sameInputAgain.callsTo(CLOSE_URI).length, 1);
+});
+
+test("17. HOME: an input that takes the front back after the launcher showed does not fail the takeover", (t) => {
+  const HDMI_APP_ID = "com.webos.app.hdmi2";
+  // Measured on the TV: the launcher is in front about 0.4 s after HOME, the Switch takes HDMI 2 back about 1 s later.
+  const launcherBriefly = (payload) => {
+    const sinceHome = Date.now() - START_TIME;
+    if (!payload.extraInfo && sinceHome >= 300 && sinceHome < 1500) {
+      return launcherInFront(payload);
+    }
+    return payload.extraInfo
+      ? { returnValue: true, foregroundAppInfo: [{ appId: HDMI_APP_ID, windowGroup: true }] }
+      : { returnValue: true, appId: HDMI_APP_ID };
+  };
+  const harness = createHarness(t, { responders: { [FOREGROUND_URI]: launcherBriefly } });
+  harness.takeover.homePressed("event3");
+  advance(t, 10000);
+  assert.deepEqual(harness.launchedIds(), [APP_ID]);
+  assert.equal(harness.logged("takeover FAILED"), false);
+  assert.deepEqual(harness.lastInputCalls, []);
+});
+
+test("17. HOME: an input that takes the front back after the launcher showed does not fail the takeover", (t) => {
+  const HDMI_APP_ID = "com.webos.app.hdmi2";
+  // Measured on the TV: the launcher is in front about 0.4 s after HOME, the Switch takes HDMI 2 back about 1 s later.
+  const launcherBriefly = (payload) => {
+    const sinceHome = Date.now() - START_TIME;
+    if (!payload.extraInfo && sinceHome >= 300 && sinceHome < 1500) {
+      return launcherInFront(payload);
+    }
+    return payload.extraInfo
+      ? { returnValue: true, foregroundAppInfo: [{ appId: HDMI_APP_ID, windowGroup: true }] }
+      : { returnValue: true, appId: HDMI_APP_ID };
+  };
+  const harness = createHarness(t, { responders: { [FOREGROUND_URI]: launcherBriefly } });
+  harness.takeover.homePressed("event3");
+  advance(t, 10000);
+  assert.deepEqual(harness.launchedIds(), [APP_ID]);
+  assert.equal(harness.logged("takeover FAILED"), false);
+  assert.deepEqual(harness.lastInputCalls, []);
+});
+
+test("17. HOME: an input that takes the front back after the launcher showed does not fail the takeover", (t) => {
+  const HDMI_APP_ID = "com.webos.app.hdmi2";
+  // Measured on the TV: the launcher is in front about 0.4 s after HOME, the Switch takes HDMI 2 back about 1 s later.
+  const launcherBriefly = (payload) => {
+    const sinceHome = Date.now() - START_TIME;
+    if (!payload.extraInfo && sinceHome >= 300 && sinceHome < 1500) {
+      return launcherInFront(payload);
+    }
+    return payload.extraInfo
+      ? { returnValue: true, foregroundAppInfo: [{ appId: HDMI_APP_ID, windowGroup: true }] }
+      : { returnValue: true, appId: HDMI_APP_ID };
+  };
+  const harness = createHarness(t, { responders: { [FOREGROUND_URI]: launcherBriefly } });
+  harness.takeover.homePressed("event3");
+  advance(t, 10000);
+  assert.deepEqual(harness.launchedIds(), [APP_ID]);
+  assert.equal(harness.logged("takeover FAILED"), false);
+  assert.deepEqual(harness.lastInputCalls, []);
 });
 
 test("17. HOME: an input that takes the front back after the launcher showed does not fail the takeover", (t) => {

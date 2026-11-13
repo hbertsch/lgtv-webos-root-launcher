@@ -115,6 +115,9 @@ function createTakeover(options) {
   var lastHomeAt = 0;
   var lastBeatAt = Date.now();
   var lastBeatUptime = Number(options.uptimeSeconds());
+  // The last app the foreground subscription reported, and how many changes it reported so far.
+  var lastForegroundAppId = null;
+  var foregroundChangeCount = 0;
 
   function pointLastInputAtLauncher(reason) {
     if (!takeoverArmed) {
@@ -432,12 +435,14 @@ function createTakeover(options) {
     }
   }
 
-  // Now and then an HDMI input app comes to the front without joining the video sink: the screen
-  // stays black, not even "no signal" shows. Closing and launching it again fixes that, so it is
-  // done once if the app is still in front and has no video client after INPUT_VIDEO_CHECK_MS.
-  function restartInputWithoutVideo(inputAppId, params, sequenceId) {
+  // The first time an HDMI input app comes to the front after a boot it does not join the video
+  // sink: the screen stays black and after about 4 s shows "no signal". Closing and launching it
+  // again fixes that, so it is done once if the app stayed in front for INPUT_VIDEO_CHECK_MS and
+  // still has no video client.
+  function restartInputWithoutVideo(inputAppId) {
+    var changeCount = foregroundChangeCount;
     setTimeout(function () {
-      if (sequenceId !== launchSequenceId) {
+      if (changeCount !== foregroundChangeCount) {
         return;
       }
       call(FOREGROUND_URI, {}, function (foregroundReply) {
@@ -451,7 +456,7 @@ function createTakeover(options) {
           }
           log(inputAppId + " in front with no video client, closing and launching it again, clients " + JSON.stringify(videoReply.payload && videoReply.payload.clients));
           call(CLOSE_URI, { id: inputAppId }, function (closeReply) {
-            call(LAUNCH_URI, { id: inputAppId, params: params }, function (launchReply) {
+            call(LAUNCH_URI, { id: inputAppId }, function (launchReply) {
               log("relaunch " + inputAppId + ": close " + JSON.stringify(closeReply.payload) + ", launch " + JSON.stringify(launchReply.payload));
             });
           });
@@ -460,16 +465,26 @@ function createTakeover(options) {
     }, INPUT_VIDEO_CHECK_MS);
   }
 
+  // Called for every reply of the foreground subscription, so it also sees inputs opened with the
+  // INPUT key or by an HDMI device. An empty appId (the moment between two apps) is skipped, so the
+  // input restart, which empties the foreground and brings the same input back, starts no second check.
+  function foregroundChanged(foregroundAppId) {
+    if (!foregroundAppId || foregroundAppId === lastForegroundAppId) {
+      return;
+    }
+    lastForegroundAppId = foregroundAppId;
+    foregroundChangeCount += 1;
+    if (HDMI_APP_PATTERN.test(foregroundAppId)) {
+      restartInputWithoutVideo(foregroundAppId);
+    }
+  }
+
   // The user chose another app: a pending check whether the launcher is in front is void.
   function userLaunch(userAppId, params, onReply) {
     launchSequenceId += 1;
-    var sequenceId = launchSequenceId;
     call(LAUNCH_URI, { id: userAppId, params: params || {} }, function (reply) {
       log("launch " + userAppId + ": " + JSON.stringify(reply.payload));
       onReply(reply.payload);
-      if (HDMI_APP_PATTERN.test(userAppId) && !launchError(reply.payload)) {
-        restartInputWithoutVideo(userAppId, params || {}, sequenceId);
-      }
     });
   }
 
@@ -494,6 +509,7 @@ function createTakeover(options) {
     homePressed: homePressed,
     heartbeat: heartbeat,
     userLaunch: userLaunch,
+    foregroundChanged: foregroundChanged,
     setLaunchId: setLaunchId,
     shutDown: shutDown,
   };
