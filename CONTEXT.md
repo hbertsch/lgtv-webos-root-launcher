@@ -16,6 +16,6 @@ Terms of the launcher service on the LG TV. Code lives in `service/`; background
 
 **Last-input override**: The file `/var/lib/eim/lastinput` names the app and input bootd opens at power-on. The service writes the launcher and an unused input such as `HDMI_1` there and keeps the original in `/var/lib/webosbrew/lastinput.orig`; a failed takeover puts the original back. Code: `service/last-input.js`.
 
-**HOME watch**: The service reads the `/dev/input/event*` devices read-only and reacts to the measured HOME key code (773 on the tested remote). A press opens the launcher unless it is the only window in front; 3 s later the launcher must be in front, otherwise the takeover fails.
+**HOME watch**: The service reads the `/dev/input/event*` devices read-only and reacts to the measured HOME key code (773 on the tested remote). A press opens the launcher unless it is the only window in front; the launcher must show up in front at least once within 3 s, otherwise the takeover fails. An HDMI device that takes the front back after that (the Switch through HDMI-CEC) does not count.
 
 **Wake**: A 1 s heartbeat detects a wall-clock gap above 10 s that `/proc/uptime` shares (a real suspend) and starts a launch sequence. A gap that only the wall clock shows is an NTP clock jump and is ignored.

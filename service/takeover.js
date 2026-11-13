@@ -28,8 +28,11 @@ var SETTLE_MAX_RELAUNCHES = 3;
 // How long Live TV stays in front while it releases the video sink.
 var SINK_RELEASE_MS = 2000;
 var HOME_DEBOUNCE_MS = 500;
-// How long after a HOME launch the launcher has to be in front.
+// Within this time after a HOME launch the launcher has to show up in front once.
 var HOME_VERIFY_MS = 3000;
+// An HDMI device (the Switch through HDMI-CEC) can take the front back about 1 s after the
+// launcher showed, so the foreground is read this often instead of only once at the end.
+var HOME_VERIFY_POLL_MS = 250;
 // A healthy HDMI input app joins the video sink within about 1 s after its launch.
 var INPUT_VIDEO_CHECK_MS = 3000;
 var HDMI_APP_PATTERN = /^com\.webos\.app\.hdmi\d$/;
@@ -335,16 +338,26 @@ function createTakeover(options) {
 
   function verifyHomeLaunch() {
     var sequenceId = launchSequenceId;
-    setTimeout(function () {
+    var deadline = Date.now() + HOME_VERIFY_MS;
+
+    function check() {
       if (sequenceId !== launchSequenceId || takeoverFailed) {
         return;
       }
       call(FOREGROUND_URI, {}, function (foregroundReply) {
-        if (!isLauncherInFront(foregroundReply.payload, appId)) {
-          failTakeover("HOME: launcher not in front " + HOME_VERIFY_MS + " ms after the launch, foreground reply " + JSON.stringify(foregroundReply.payload));
+        if (isLauncherInFront(foregroundReply.payload, appId)) {
+          return;
         }
+        var remainingMs = deadline - Date.now();
+        if (remainingMs <= 0) {
+          failTakeover("HOME: launcher not in front within " + HOME_VERIFY_MS + " ms after the launch, foreground reply " + JSON.stringify(foregroundReply.payload));
+          return;
+        }
+        setTimeout(check, Math.min(HOME_VERIFY_POLL_MS, remainingMs));
       });
-    }, HOME_VERIFY_MS);
+    }
+
+    setTimeout(check, HOME_VERIFY_POLL_MS);
   }
 
   // payload: a valid getPowerState answer (returnValue true, state a string).

@@ -417,3 +417,23 @@ test("16. HDMI input with no video client 3000 ms after the launch is closed and
   advance(t, 10000);
   assert.equal(newerLaunch.callsTo(CLOSE_URI).length, 1);
 });
+
+test("17. HOME: an input that takes the front back after the launcher showed does not fail the takeover", (t) => {
+  const HDMI_APP_ID = "com.webos.app.hdmi2";
+  // Measured on the TV: the launcher is in front about 0.4 s after HOME, the Switch takes HDMI 2 back about 1 s later.
+  const launcherBriefly = (payload) => {
+    const sinceHome = Date.now() - START_TIME;
+    if (!payload.extraInfo && sinceHome >= 300 && sinceHome < 1500) {
+      return launcherInFront(payload);
+    }
+    return payload.extraInfo
+      ? { returnValue: true, foregroundAppInfo: [{ appId: HDMI_APP_ID, windowGroup: true }] }
+      : { returnValue: true, appId: HDMI_APP_ID };
+  };
+  const harness = createHarness(t, { responders: { [FOREGROUND_URI]: launcherBriefly } });
+  harness.takeover.homePressed("event3");
+  advance(t, 10000);
+  assert.deepEqual(harness.launchedIds(), [APP_ID]);
+  assert.equal(harness.logged("takeover FAILED"), false);
+  assert.deepEqual(harness.lastInputCalls, []);
+});

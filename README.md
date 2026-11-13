@@ -235,7 +235,7 @@ A heartbeat runs once per second. It looks for a wall-clock gap above 10 s that 
 
 The service takes over HOME and the power-on screen only after it has seen the launcher in front once. From then on the takeover is armed.
 
-The takeover fails if a launch is refused (for example `-102 app is locked`), if the launcher is not in front after the retries, or if it is not in front 3 s after a HOME launch. The service then sets `disableHome=false`, restores the original last input, logs `takeover FAILED` and stays passive until it is restarted.
+The takeover fails if a launch is refused (for example `-102 app is locked`), if the launcher is not in front after the retries, or if it does not show up in front within 3 s after a HOME launch. An HDMI device that takes the front back after the launcher showed (the Switch through HDMI-CEC) does not count. The service then sets `disableHome=false`, restores the original last input, logs `takeover FAILED` and stays passive until it is restarted.
 
 To test this path, start the service with `--inject-launch-id=<app id>` or call its method `injectLaunchId`. The service then launches that ID instead of the launcher.
 
