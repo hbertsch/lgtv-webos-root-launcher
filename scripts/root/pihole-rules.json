@@ -250,5 +250,41 @@
     "kind": "exact",
     "domain": "eic-ngfts.lge.com",
     "comment": "LG TV privacy layer (Phase 7)"
+  },
+  {
+    "type": "deny",
+    "kind": "exact",
+    "domain": "snu.lge.com",
+    "comment": "LG TV firmware update block (boot window before hosts hook)"
+  },
+  {
+    "type": "deny",
+    "kind": "exact",
+    "domain": "snu-dev.lge.com",
+    "comment": "LG TV firmware update block (boot window before hosts hook)"
+  },
+  {
+    "type": "deny",
+    "kind": "exact",
+    "domain": "su.lge.com",
+    "comment": "LG TV firmware update block (boot window before hosts hook)"
+  },
+  {
+    "type": "deny",
+    "kind": "exact",
+    "domain": "su-dev.lge.com",
+    "comment": "LG TV firmware update block (boot window before hosts hook)"
+  },
+  {
+    "type": "deny",
+    "kind": "exact",
+    "domain": "su-ssl.lge.com",
+    "comment": "LG TV firmware update block (boot window before hosts hook)"
+  },
+  {
+    "type": "deny",
+    "kind": "exact",
+    "domain": "nsu.lge.com",
+    "comment": "LG TV firmware update block (boot window before hosts hook)"
   }
 ]

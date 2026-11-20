@@ -197,6 +197,7 @@ node scripts/pihole-rules.mjs          # add what is missing
 Notes:
 
 - An allow rule always wins over a deny rule. If a name stays blocked or open against your expectation, look at the allow list first.
+- The rules also block the firmware update servers (`snu.lge.com` and its siblings). The TV's update service asks them in the first seconds after power-on, before the hosts hook is mounted. Without these rules the TV offers a firmware update at every power-on, although the hosts file blocks the same names.
 - The Pi-hole API takes the domain text in the path for `PUT` and `DELETE` (`/api/domains/{type}/{kind}/{domain}`), not the numeric id.
 - Without a second resolver, a Pi-hole outage takes DNS away from the TV. Plan for it: start the Pi-hole again, or set a temporary resolver on the router.
 - A firewall redirect for DNS did not work: on this firmware `iptables` has a `nat` table but no DNAT target. Programs that hard-code a public resolver such as `8.8.8.8` go around the Pi-hole. The hosts layer covers part of that.
